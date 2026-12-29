@@ -13,8 +13,8 @@ local defaults = {
     debugUI = false,
 }
 
-local configFrame = CreateFrame("Frame", "ForeverNPCAssistantOptionsPanel", UIParent, "BackdropTemplate,BasicFrameTemplateWithInset")
-configFrame:SetSize(330, 320)
+local configFrame = CreateFrame("Frame", "ForeverNPCAssistantOptionsPanel", UIParent, "BackdropTemplate")
+configFrame:SetSize(340, 310)
 configFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
 configFrame:SetMovable(true)
 configFrame:EnableMouse(true)
@@ -24,9 +24,7 @@ configFrame:SetScript("OnDragStop", configFrame.StopMovingOrSizing)
 configFrame:SetFrameStrata("DIALOG")
 configFrame:Hide()
 
-if configFrame.TitleText then
-    configFrame.TitleText:SetText("Forever NPC Assistant")
-end
+FNPA:StyleWindow(configFrame, "Forever NPC Assistant", "Interface\\Icons\\INV_Misc_QuestionMark")
 
 local optionCheckButtons = {}
 
@@ -49,13 +47,16 @@ FNPA.ToggleOptions = ToggleOptions
 
 local function InitOptionsPanel()
     local function createCheck(label, settingKey, yOffset)
-        local cb = CreateFrame("CheckButton", "ForeverNPCAssistantCheck_" .. settingKey, configFrame, "InterfaceOptionsCheckButtonTemplate")
+        local cb = CreateFrame("CheckButton", "ForeverNPCAssistantCheck_" .. settingKey, configFrame, "UICheckButtonTemplate")
+        cb:SetSize(22, 22)
         cb:ClearAllPoints()
-        cb:SetPoint("TOPLEFT", configFrame, "TOPLEFT", 20, yOffset)
+        cb:SetPoint("TOPLEFT", configFrame, "TOPLEFT", 18, yOffset)
 
-        local cbName = (cb.GetName and cb:GetName()) or ("ForeverNPCAssistantCheck_" .. settingKey)
-        local text = cb.Text or _G[cbName .. "Text"]
-        if text and text.SetText then text:SetText(label) end
+        local text = cb:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        text:SetPoint("LEFT", cb, "RIGHT", 6, 0)
+        text:SetText(label)
+        text:SetTextColor(0.95, 0.90, 0.78)
+        cb.label = text
 
         cb:SetChecked(ForeverNPCAssistantDB[settingKey])
         cb:SetScript("OnClick", function(self)
@@ -67,28 +68,30 @@ local function InitOptionsPanel()
         optionCheckButtons[settingKey] = cb
     end
 
-    createCheck("Auto-accept quests", "autoAccept", -40)
-    createCheck("Always auto-accept low-level quests", "acceptLowLevelQuests", -68)
-    createCheck("Auto-complete simple quests", "autoComplete", -96)
-    createCheck("Auto-skip gossip & vendor dialogs", "autoSkipGossip", -124)
-    createCheck("Highlight upgrade quest rewards", "rewardHighlight", -152)
-    createCheck("Prompt to equip upgrade rewards", "autoEquipPrompt", -180)
-    createCheck("Debug UI & event logging", "debugUI", -208)
+    createCheck("Auto-accept quests", "autoAccept", -48)
+    createCheck("Always auto-accept low-level quests", "acceptLowLevelQuests", -76)
+    createCheck("Auto-complete simple quests", "autoComplete", -104)
+    createCheck("Auto-skip gossip & vendor dialogs", "autoSkipGossip", -132)
+    createCheck("Highlight upgrade quest rewards", "rewardHighlight", -160)
+    createCheck("Prompt to equip upgrade rewards", "autoEquipPrompt", -188)
+    createCheck("Debug UI & event logging", "debugUI", -216)
 
-    local testBtn = CreateFrame("Button", nil, configFrame, "GameMenuButtonTemplate")
-    testBtn:SetPoint("BOTTOMLEFT", 20, 16)
-    testBtn:SetSize(130, 24)
-    testBtn:SetText("Test Popup")
+    configFrame.footer = CreateFrame("Frame", nil, configFrame, "BackdropTemplate")
+    configFrame.footer:SetHeight(36)
+    configFrame.footer:SetPoint("BOTTOMLEFT", 1, 1)
+    configFrame.footer:SetPoint("BOTTOMRIGHT", -1, 1)
+    FNPA:ApplyBackdrop(configFrame.footer, FNPA.THEME.footerBg, FNPA.THEME.border)
+
+    local testBtn = FNPA:CreateStyledButton(configFrame.footer, nil, 130, 22, "Test Popup", false)
+    testBtn:SetPoint("LEFT", configFrame.footer, "LEFT", 12, 0)
     testBtn:SetScript("OnClick", function()
         if FNPA.TestUpgradePopup then
             FNPA:TestUpgradePopup()
         end
     end)
 
-    local closeBtn = CreateFrame("Button", nil, configFrame, "GameMenuButtonTemplate")
-    closeBtn:SetPoint("BOTTOMRIGHT", -20, 16)
-    closeBtn:SetSize(130, 24)
-    closeBtn:SetText("Close")
+    local closeBtn = FNPA:CreateStyledButton(configFrame.footer, nil, 90, 22, "Close", true)
+    closeBtn:SetPoint("RIGHT", configFrame.footer, "RIGHT", -12, 0)
     closeBtn:SetScript("OnClick", function()
         configFrame:Hide()
     end)

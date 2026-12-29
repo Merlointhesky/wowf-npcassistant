@@ -855,7 +855,7 @@ end
 -------------------------------------------------------------------------------
 -- Custom Side-by-Side Item Preview Window
 -------------------------------------------------------------------------------
-local promptFrame = CreateFrame("Frame", "FNPAEquipPromptFrame", UIParent, "BackdropTemplate,BasicFrameTemplateWithInset")
+local promptFrame = CreateFrame("Frame", "FNPAEquipPromptFrame", UIParent, "BackdropTemplate")
 promptFrame:SetSize(560, 380)
 promptFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 40)
 promptFrame:SetMovable(true)
@@ -866,19 +866,93 @@ promptFrame:SetScript("OnDragStop", promptFrame.StopMovingOrSizing)
 promptFrame:SetFrameStrata("DIALOG")
 promptFrame:Hide()
 
-if promptFrame.TitleText then
-    promptFrame.TitleText:SetText("Forever NPC Assistant — Upgrade Found!")
+FNPA:StyleWindow(promptFrame, "Forever NPC Assistant — Upgrade Found!", "Interface\\Icons\\INV_Misc_QuestionMark")
+
+local function GetItemIconTexture(link, slot)
+    if slot and GetInventoryItemTexture then
+        local tex = GetInventoryItemTexture("player", slot)
+        if tex then return tex end
+    end
+    if link then
+        if C_Item and C_Item.GetItemInfoInstant then
+            local _, _, _, _, tex = C_Item.GetItemInfoInstant(link)
+            if tex then return tex end
+        end
+        if GetItemIcon then
+            local tex = GetItemIcon(link)
+            if tex then return tex end
+        end
+        if GetItemInfo then
+            local _, _, _, _, _, _, _, _, _, tex = GetItemInfo(link)
+            if tex then return tex end
+        end
+    end
+    return "Interface\\Icons\\INV_Misc_QuestionMark"
 end
 
--- Header Text
-local headerText = promptFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-headerText:SetPoint("TOPLEFT", promptFrame, "TOPLEFT", 18, -32)
-headerText:SetText("Would you like to equip your new quest reward?")
+local function CreateItemIconBadge(parent, size)
+    local holder = CreateFrame("Frame", nil, parent, "BackdropTemplate")
+    holder:SetSize(size, size)
+    FNPA:ApplyBackdrop(holder, { 0.05, 0.06, 0.09, 1 }, FNPA.THEME.border)
+    holder.tex = holder:CreateTexture(nil, "ARTWORK")
+    holder.tex:SetPoint("TOPLEFT", 2, -2)
+    holder.tex:SetPoint("BOTTOMRIGHT", -2, 2)
+    holder.tex:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+    return holder
+end
 
--- Equip Button (Top Right)
-local equipBtn = CreateFrame("Button", "FNPAEquipButton", promptFrame, "UIPanelButtonTemplate")
-equipBtn:SetSize(115, 24)
-equipBtn:SetText("Equip Upgrade")
+-- Two side-by-side column panels + vertical divider
+local leftPanel = CreateFrame("Frame", nil, promptFrame, "BackdropTemplate")
+FNPA:ApplyBackdrop(leftPanel, FNPA.THEME.rowOdd, FNPA.THEME.rowBorder)
+
+local rightPanel = CreateFrame("Frame", nil, promptFrame, "BackdropTemplate")
+FNPA:ApplyBackdrop(rightPanel, FNPA.THEME.rowOdd, FNPA.THEME.rowBorder)
+
+local divider = promptFrame:CreateTexture(nil, "ARTWORK")
+divider:SetWidth(1)
+divider:SetColorTexture(FNPA.THEME.border[1], FNPA.THEME.border[2], FNPA.THEME.border[3], 0.85)
+
+-- Left Column: Icon + Label + Tooltip
+local newIconBadge = CreateItemIconBadge(leftPanel, 32)
+newIconBadge:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 10, -10)
+
+local leftLabel = leftPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+leftLabel:SetPoint("LEFT", newIconBadge, "RIGHT", 8, 0)
+leftLabel:SetText("|cFF44FF66New Quest Reward|r")
+
+local newTooltip = CreateFrame("GameTooltip", "FNPANewItemTooltip", leftPanel, "GameTooltipTemplate")
+newTooltip:SetFrameLevel(leftPanel:GetFrameLevel() + 5)
+
+-- Right Column: Icon(s) + Label + Tooltip(s)
+local eqIconBadge1 = CreateItemIconBadge(rightPanel, 32)
+eqIconBadge1:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 10, -10)
+
+local rightLabel = rightPanel:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+rightLabel:SetText("|cFFFF6666Currently Equipped|r")
+
+local eqTooltip1 = CreateFrame("GameTooltip", "FNPAEquippedItemTooltip1", rightPanel, "GameTooltipTemplate")
+eqTooltip1:SetFrameLevel(rightPanel:GetFrameLevel() + 5)
+
+local eqIconBadge2 = CreateItemIconBadge(rightPanel, 26)
+local eqSubLabel2 = rightPanel:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+eqSubLabel2:SetText("|cFFFF6666Equipped (Slot 2)|r")
+
+local eqTooltip2 = CreateFrame("GameTooltip", "FNPAEquippedItemTooltip2", rightPanel, "GameTooltipTemplate")
+eqTooltip2:SetFrameLevel(rightPanel:GetFrameLevel() + 5)
+
+-- Empty Slot Fallback Text
+local emptySlotText = rightPanel:CreateFontString(nil, "OVERLAY", "GameFontDisable")
+emptySlotText:SetText("(Nothing Currently Equipped in Slot)")
+
+-- Footer Bar with Split Action Buttons
+promptFrame.footer = CreateFrame("Frame", nil, promptFrame, "BackdropTemplate")
+promptFrame.footer:SetHeight(38)
+promptFrame.footer:SetPoint("BOTTOMLEFT", 1, 1)
+promptFrame.footer:SetPoint("BOTTOMRIGHT", -1, 1)
+FNPA:ApplyBackdrop(promptFrame.footer, FNPA.THEME.footerBg, FNPA.THEME.border)
+
+-- Equip Button (Bottom Left, under New Quest Reward)
+local equipBtn = FNPA:CreateStyledButton(promptFrame.footer, "FNPAEquipButton", 140, 24, "Equip Upgrade", "success")
 equipBtn:SetScript("OnClick", function()
     local link = promptFrame.newItemLink
     promptFrame:Hide()
@@ -899,41 +973,11 @@ equipBtn:SetScript("OnClick", function()
     end
 end)
 
--- Ignore Button (Top Right, beside Equip)
-local ignoreBtn = CreateFrame("Button", "FNPAIgnoreButton", promptFrame, "UIPanelButtonTemplate")
-ignoreBtn:SetSize(80, 24)
-ignoreBtn:SetText("Ignore")
+-- Ignore New Button (Bottom Right, under Currently Equipped)
+local ignoreBtn = FNPA:CreateStyledButton(promptFrame.footer, "FNPAIgnoreButton", 140, 24, "Ignore New", "danger")
 ignoreBtn:SetScript("OnClick", function()
     promptFrame:Hide()
 end)
-
-ignoreBtn:ClearAllPoints()
-ignoreBtn:SetPoint("TOPRIGHT", promptFrame, "TOPRIGHT", -14, -30)
-equipBtn:ClearAllPoints()
-equipBtn:SetPoint("RIGHT", ignoreBtn, "LEFT", -8, 0)
-
--- Embedded Tooltip 1 (New Upgrade + Stat Diff)
-local newTooltip = CreateFrame("GameTooltip", "FNPANewItemTooltip", promptFrame, "GameTooltipTemplate")
-newTooltip:SetFrameLevel(promptFrame:GetFrameLevel() + 5)
-
--- Embedded Tooltip 2 (Currently Equipped Item 1)
-local eqTooltip1 = CreateFrame("GameTooltip", "FNPAEquippedItemTooltip1", promptFrame, "GameTooltipTemplate")
-eqTooltip1:SetFrameLevel(promptFrame:GetFrameLevel() + 5)
-
--- Embedded Tooltip 3 (Currently Equipped Item 2 - for Off-Hand or 2nd Ring/Trinket)
-local eqTooltip2 = CreateFrame("GameTooltip", "FNPAEquippedItemTooltip2", promptFrame, "GameTooltipTemplate")
-eqTooltip2:SetFrameLevel(promptFrame:GetFrameLevel() + 5)
-
--- Empty Slot Fallback Text
-local emptySlotText = promptFrame:CreateFontString(nil, "OVERLAY", "GameFontDisable")
-emptySlotText:SetText("(Nothing Currently Equipped in Slot)")
-
--- Column Labels
-local leftLabel = promptFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-leftLabel:SetText("|cFF00FF00[New Quest Reward]|r")
-
-local rightLabel = promptFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-rightLabel:SetText("|cFFFF5555[Currently Equipped]|r")
 
 local function PopulateEmbeddedEquippedTooltip(tooltip, entry)
     tooltip:SetOwner(promptFrame, "ANCHOR_NONE")
@@ -959,30 +1003,41 @@ local function UpdatePromptLayout()
 
     local leftW = math.max(newTooltip:GetWidth() or 220, 220)
     local leftH = math.max(newTooltip:GetHeight() or 100, 100)
+    local leftColW = math.max(leftW + 20, 250)
+    local leftPanelH = leftH + 62
 
-    local rightX = leftW + 36
-    rightLabel:ClearAllPoints()
-    rightLabel:SetPoint("TOPLEFT", promptFrame, "TOPLEFT", rightX, -64)
-
+    local rightW = 220
     local rightH = 0
-    local rightW = 200
+
+    rightLabel:ClearAllPoints()
+    if eqIconBadge1:IsShown() then
+        rightLabel:SetPoint("LEFT", eqIconBadge1, "RIGHT", 8, 0)
+    else
+        rightLabel:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 12, -16)
+    end
 
     if eqTooltip1:IsShown() then
         eqTooltip1:ClearAllPoints()
-        eqTooltip1:SetPoint("TOPLEFT", rightLabel, "BOTTOMLEFT", 0, -4)
-        rightH = rightH + math.max(eqTooltip1:GetHeight() or 80, 80)
-        rightW = math.max(rightW, eqTooltip1:GetWidth() or 200)
+        eqTooltip1:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 10, -50)
+        rightH = 50 + math.max(eqTooltip1:GetHeight() or 80, 80) + 12
+        rightW = math.max(rightW, eqTooltip1:GetWidth() or 220)
     end
 
     if eqTooltip2:IsShown() then
+        eqIconBadge2:ClearAllPoints()
+        eqSubLabel2:ClearAllPoints()
         eqTooltip2:ClearAllPoints()
         if eqTooltip1:IsShown() then
-            eqTooltip2:SetPoint("TOPLEFT", eqTooltip1, "BOTTOMLEFT", 0, -8)
+            eqIconBadge2:SetPoint("TOPLEFT", eqTooltip1, "BOTTOMLEFT", 0, -10)
+            rightH = rightH + 10
         else
-            eqTooltip2:SetPoint("TOPLEFT", rightLabel, "BOTTOMLEFT", 0, -4)
+            eqIconBadge2:SetPoint("TOPLEFT", rightPanel, "TOPLEFT", 10, -50)
+            rightH = 50
         end
-        rightH = rightH + math.max(eqTooltip2:GetHeight() or 80, 80) + 8
-        rightW = math.max(rightW, eqTooltip2:GetWidth() or 200)
+        eqSubLabel2:SetPoint("LEFT", eqIconBadge2, "RIGHT", 8, 0)
+        eqTooltip2:SetPoint("TOPLEFT", eqIconBadge2, "BOTTOMLEFT", 0, -6)
+        rightH = rightH + 32 + math.max(eqTooltip2:GetHeight() or 80, 80) + 12
+        rightW = math.max(rightW, eqTooltip2:GetWidth() or 220)
     end
 
     if emptySlotText:IsShown() then
@@ -991,15 +1046,36 @@ local function UpdatePromptLayout()
             emptySlotText:SetPoint("TOPLEFT", eqTooltip1, "BOTTOMLEFT", 4, -10)
             rightH = rightH + 28
         else
-            emptySlotText:SetPoint("TOPLEFT", rightLabel, "BOTTOMLEFT", 4, -16)
-            rightH = 40
+            emptySlotText:SetPoint("TOPLEFT", rightLabel, "BOTTOMLEFT", 0, -16)
+            rightH = 84
         end
     end
 
-    local totalW = math.max(leftW + rightW + 56, 480)
-    local totalH = math.max(leftH, rightH) + 92
+    local rightColW = math.max(rightW + 20, 250)
+    local bodyH = math.max(leftPanelH, rightH, 190)
 
-    promptFrame:SetSize(totalW, math.max(totalH, 260))
+    leftPanel:ClearAllPoints()
+    leftPanel:SetPoint("TOPLEFT", promptFrame, "TOPLEFT", 12, -44)
+    leftPanel:SetSize(leftColW, bodyH)
+
+    rightPanel:ClearAllPoints()
+    rightPanel:SetPoint("TOPLEFT", promptFrame, "TOPLEFT", 12 + leftColW + 16, -44)
+    rightPanel:SetSize(rightColW, bodyH)
+
+    divider:ClearAllPoints()
+    divider:SetPoint("TOP", promptFrame, "TOPLEFT", 12 + leftColW + 8, -46)
+    divider:SetHeight(bodyH - 4)
+
+    equipBtn:ClearAllPoints()
+    equipBtn:SetPoint("CENTER", promptFrame.footer, "BOTTOMLEFT", 12 + (leftColW / 2), 19)
+
+    ignoreBtn:ClearAllPoints()
+    ignoreBtn:SetPoint("CENTER", promptFrame.footer, "BOTTOMLEFT", 12 + leftColW + 16 + (rightColW / 2), 19)
+
+    local totalW = 12 + leftColW + 16 + rightColW + 12
+    local totalH = 44 + bodyH + 10 + 38
+
+    promptFrame:SetSize(totalW, math.max(totalH, 270))
 end
 
 function FNPA:PromptEquipUpgrade(newItemLink)
@@ -1011,34 +1087,44 @@ function FNPA:PromptEquipUpgrade(newItemLink)
 
     promptFrame.newItemLink = newItemLink
 
-    -- Resolve target equipped item(s) and all compatible equipped items
-    local comparisonList, allEquippedList, hasEmptySlot = ResolveTargetEquippedItems(item)
+    -- Set New Item Icon
+    newIconBadge.tex:SetTexture(GetItemIconTexture(newItemLink, nil))
 
     -- Populate Left Tooltip (New Upgrade)
     newTooltip:SetOwner(promptFrame, "ANCHOR_NONE")
     newTooltip:ClearAllPoints()
     newTooltip:ClearLines()
     newTooltip:SetHyperlink(newItemLink)
+    newTooltip:SetPoint("TOPLEFT", leftPanel, "TOPLEFT", 10, -50)
 
-    -- Reset Right Tooltips
+    -- Resolve target equipped item(s) and all compatible equipped items
+    local comparisonList, allEquippedList, hasEmptySlot = ResolveTargetEquippedItems(item)
+
+    -- Reset Right Tooltips & Icons
+    eqIconBadge1:Hide()
+    eqIconBadge2:Hide()
+    eqSubLabel2:Hide()
     eqTooltip1:Hide()
     eqTooltip2:Hide()
     emptySlotText:Hide()
-
-    leftLabel:ClearAllPoints()
-    leftLabel:SetPoint("TOPLEFT", promptFrame, "TOPLEFT", 18, -64)
-    newTooltip:SetPoint("TOPLEFT", leftLabel, "BOTTOMLEFT", 0, -4)
 
     -- Populate Right Column (Target Equipped Item(s))
     local displayList = (#allEquippedList > 0) and allEquippedList or comparisonList
 
     if #displayList >= 1 then
         local primarySlotName = SLOT_LABELS[displayList[1].slot] or "Equipped"
+        eqIconBadge1.tex:SetTexture(GetItemIconTexture(displayList[1].link, displayList[1].slot))
+        eqIconBadge1:Show()
+
         if #displayList >= 2 then
             local secondSlotName = SLOT_LABELS[displayList[2].slot] or "Slot 2"
-            rightLabel:SetText(string.format("|cFFFF5555[Currently Equipped: %s & %s]|r", primarySlotName, secondSlotName))
+            rightLabel:SetText(string.format("|cFFFF6666Equipped: %s|r", primarySlotName))
+            eqSubLabel2:SetText(string.format("|cFFFF6666Equipped: %s|r", secondSlotName))
+            eqIconBadge2.tex:SetTexture(GetItemIconTexture(displayList[2].link, displayList[2].slot))
+            eqIconBadge2:Show()
+            eqSubLabel2:Show()
         else
-            rightLabel:SetText(string.format("|cFFFF5555[Currently Equipped: %s]|r", primarySlotName))
+            rightLabel:SetText(string.format("|cFFFF6666Equipped: %s|r", primarySlotName))
         end
 
         PopulateEmbeddedEquippedTooltip(eqTooltip1, displayList[1])
@@ -1046,7 +1132,7 @@ function FNPA:PromptEquipUpgrade(newItemLink)
         if #displayList >= 2 then
             PopulateEmbeddedEquippedTooltip(eqTooltip2, displayList[2])
         elseif hasEmptySlot then
-            emptySlotText:SetText("|cFF00FF00(2nd Slot Empty — Will Fill Empty Slot)|r")
+            emptySlotText:SetText("|cFF44FF66(2nd Slot Empty — Will Fill Empty Slot)|r")
             emptySlotText:Show()
         end
 

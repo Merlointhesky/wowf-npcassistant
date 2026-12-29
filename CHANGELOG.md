@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on Keep a Changelog (https://keepachangelog.com/en/1.0.0/),
 and this project adheres to Semantic Versioning (https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-29
+
+### Changed
+- **Modern Vanilla-Styled UI Redesign**:
+  - Updated `ForeverNPCAssistantOptionsPanel` and `FNPAEquipPromptFrame` to match the shared Forever addon theme (warm dark-brown backdrop, 1px borders, 34px header bar with icon and crimson close button, themed footer bars, and hover-highlighted action buttons).
+  - Redesigned the upgrade comparison popup with two side-by-side column cards (**New Quest Reward** vs. **Currently Equipped**) separated by a vertical divider, framed item icon badges for both new and equipped items, and split footer actions (**Equip Upgrade** under the new item, **Ignore New** under the equipped item).
+
 ## [1.2.0] - 2026-11-25
 
 ### Fixed
